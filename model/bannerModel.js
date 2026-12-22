@@ -14,6 +14,16 @@ const bannerSchema = new mongoose.Schema({
     imageMobileUrlArabic: String,
     publicIdArabic: String,
     publicIdMobileArabic: String,
+    // Where a click on the banner goes. Internal paths only ("/brands?brand=…"):
+    // "//host" and "/\host" are rejected because browsers treat them as other sites.
+    linkUrl: {
+      type: String,
+      trim: true,
+      validate: {
+        validator: (v) => !v || /^\/(?![/\\])[^\s\\]*$/.test(v),
+        message: 'Link must be an internal path starting with "/", e.g. /brands?brand=123',
+      },
+    },
     sortOrder: Number,
     status: {
       type: String,
