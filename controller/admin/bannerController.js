@@ -1,5 +1,23 @@
 const Banner = require('../../model/bannerModel');
 
+// The only fields a client may set; anything else in the body (_id, timestamps…) is dropped.
+const FIELDS = [
+  'name', 'titleEnglish', 'titleArabic', 'descriptionEnglish', 'descriptionArabic',
+  'imageUrlEnglish', 'imageMobileUrlEnglish', 'imageUrlArabic', 'imageMobileUrlArabic',
+  'publicIdEnglish', 'publicIdMobileEnglish', 'publicIdArabic', 'publicIdMobileArabic',
+  'linkUrl', 'sortOrder', 'status',
+];
+const pick = (body) => Object.fromEntries(FIELDS.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]));
+
+// Bad input (an external link, an unknown status…) is the client's error, not a 500.
+const sendError = (res, error, label) => {
+  if (error.name === 'ValidationError' || error.name === 'CastError') {
+    return res.status(400).json({ message: Object.values(error.errors || {})[0]?.message || error.message });
+  }
+  console.error(label, error);
+  res.status(500).json({ message: 'Internal server error' });
+};
+
 // Get all banners
 const getAllBanners = async (req, res) => {
   try {
@@ -29,27 +47,13 @@ const getBannerById = async (req, res) => {
 // Create new banner
 const createBanner = async (req, res) => {
   try {
-    const { name, titleEnglish, titleArabic, descriptionEnglish, descriptionArabic, imageUrlEnglish, imageMobileUrlEnglish, imageUrlArabic, imageMobileUrlArabic, sortOrder, status } = req.body;
-
-    const newBanner = new Banner({
-      name,
-      titleEnglish,
-      titleArabic,
-      descriptionEnglish,
-      descriptionArabic,
-      imageUrlEnglish,
-      imageMobileUrlEnglish,
-      imageUrlArabic,
-      imageMobileUrlArabic,
-      sortOrder,
-      status: status || 'active'
-    });
+    const fields = pick(req.body);
+    const newBanner = new Banner({ ...fields, status: fields.status || 'active' });
 
     const savedBanner = await newBanner.save();
     res.status(201).json(savedBanner);
   } catch (error) {
-    console.error('Create banner error:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    sendError(res, error, 'Create banner error:');
   }
 };
 
@@ -57,16 +61,13 @@ const createBanner = async (req, res) => {
 const updateBanner = async (req, res) => {
   try {
     const { id } = req.params;
-    const updates = req.body;
-
-    const updatedBanner = await Banner.findByIdAndUpdate(id, updates, { new: true });
+    const updatedBanner = await Banner.findByIdAndUpdate(id, pick(req.body), { new: true, runValidators: true });
     if (!updatedBanner) {
       return res.status(404).json({ message: 'Banner not found' });
     }
     res.json(updatedBanner);
   } catch (error) {
-    console.error('Update banner error:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    sendError(res, error, 'Update banner error:');
   }
 };
 
